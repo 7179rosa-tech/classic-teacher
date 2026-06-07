@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="나의 클래식 음악 강사 - 개인 맞춤형 음악 학습 앱">
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="클래식 강사">
+    
+    <title>🎵 나의 클래식 음악 강사</title>
+    
+    <!-- PWA 매니페스트 -->
+    <link rel="manifest" href="data:application/json,{
+        'name': '나의 클래식 음악 강사',
+        'short_name': '클래식 강사',
+        'description': '개인 맞춤형 클래식 음악 학습 앱',
+        'start_url': '/',
+        'display': 'standalone',
+        'background_color': '#ffffff',
+        'theme_color': '#7c3aed',
+        'orientation': 'portrait-primary',
+        'icons': [
+            {
+                'src': 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><rect fill=%22%237c3aed%22 width=%22192%22 height=%22192%22/><text x=%2296%22 y=%22140%22 font-size=%22120%22 text-anchor=%22middle%22>🎵</text></svg>',
+                'sizes': '192x192',
+                'type': 'image/svg+xml',
+                'purpose': 'any'
+            }
+        ]
+    }">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        input, textarea, button {
+            -webkit-user-select: text;
+            user-select: text;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        
+        .composer-card {
+            transition: all 0.3s ease;
+        }
+        .composer-card:active {
+            transform: scale(0.98);
+        }
+        
+        .music-player {
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+        
+        .song-item {
+            border-left: 4px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .song-item:active {
+            border-left-color: #a855f7;
+        }
+        
+        button {
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        button:active {
+            opacity: 0.8;
+        }
+        
+        @supports (padding: max(0px)) {
+            header {
+                padding-top: max(0px, env(safe-area-inset-top));
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-50">
+
+    <div id="app">
+        <!-- Header -->
+        <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-purple-200 shadow-sm">
+            <div class="px-4 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="text-3xl">🎵</span>
+                        <div>
+                            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-blue-600">
+                                클래식 강사
+                            </h1>
+                            <p class="text-xs text-gray-500">완벽한 음악 경험</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs font-semibold text-purple-600">
+                            <span id="learnedCount">0</span>/<span id="totalCount">0</span>
+                        </p>
+                        <div class="w-24 h-1.5 bg-gray-300 rounded-full mt-1 overflow-hidden">
+                            <div 
+                                id="progressBar"
+                                class="h-full bg-gradient-to-r from-purple-600 to-blue-600 progress-bar"
+                                style="width: 0%"
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="bg-white border-b border-gray-200">
+                <div class="flex gap-4 px-4 overflow-x-auto">
+                    <button onclick="switchTab('composers')" class="tab-btn active px-4 py-3 font-semibold border-b-2 border-purple-600 text-purple-600 whitespace-nowrap transition-all text-sm">
+                        📚 학습
+                    </button>
+                    <button onclick="switchTab('recommendations')" class="tab-btn px-4 py-3 font-semibold border-b-2 border-transparent text-gray-600 whitespace-nowrap transition-all text-sm">
+                        ⏰ 추천
+                    </button>
+                    <button onclick="switchTab('favorites')" class="tab-btn px-4 py-3 font-semibold border-b-2 border-transparent text-gray-600 whitespace-nowrap transition-all text-sm">
+                        ❤️ 목록
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="px-4 py-6 pb-20">
+            <div id="composers-tab" class="tab-content space-y-4"></div>
+            <div id="recommendations-tab" class="tab-content hidden space-y-4"></div>
+            <div id="favorites-tab" class="tab-content hidden space-y-4"></div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-gradient-to-r from-purple-900 to-blue-900 text-white text-center py-6 text-xs mt-12">
+            <p class="font-semibold">🎵 당신의 클래식 음악 강사</p>
+            <p class="text-purple-300">음악은 영혼의 언어</p>
+        </footer>
+    </div>
+
+    <!-- Service Worker 등록 -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                const CACHE_NAME = 'classical-music-v1';
+                
+                self.addEventListener('install', event => {
+                    self.skipWaiting();
+                });
+
+                self.addEventListener('activate', event => {
+                    event.waitUntil(clients.claim());
+                });
+
+                self.addEventListener('fetch', event => {
+                    event.respondWith(
+                        caches.match(event.request).then(response => {
+                            return response || fetch(event.request).catch(() => {
+                                return new Response('Offline');
+                            });
+                        })
+                    );
+                });
+            `;
+            
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(blob);
+            
+            navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+    </script>
+
+    <script>
+        // Data
+        const composers = [
+            {
+                name: '요한 세바스찬 바흐',
+                englishName: 'Bach',
+                period: '1685-1750',
+                characteristic: '음악의 아버지',
+                color: 'bg-amber-100',
+                icon: '🎹',
+                songs: [
+                    { title: '골드베르크 변주곡', time: '75분', special: '구약성경', searchQuery: 'Bach Goldberg Variations' },
+                    { title: '마태 수난곡', time: '60분', special: '종교음악', searchQuery: 'Bach Matthew Passion' },
+                    { title: '프렐류드 C장조', time: '5분', special: '평온함', searchQuery: 'Bach Prelude C Major WTC' },
+                    { title: '토카타와 푸가', time: '8분', special: '극적', searchQuery: 'Bach Toccata Fugue D minor' },
+                ]
+            },
+            {
+                name: '안토니오 비발디',
+                englishName: 'Vivaldi',
+                period: '1678-1741',
+                characteristic: '빨간 머리 신부',
+                color: 'bg-red-100',
+                icon: '🎻',
+                songs: [
+                    { title: '사계절 봄', time: '12분', special: '생생한 에너지', searchQuery: 'Vivaldi Spring Four Seasons' },
+                    { title: '글로리아', time: '45분', special: '교향적', searchQuery: 'Vivaldi Gloria' },
+                    { title: '라르고', time: '5분', special: '명상적', searchQuery: 'Vivaldi Largo' },
+                ]
+            },
+            {
+                name: '볼프강 모차르트',
+                englishName: 'Mozart',
+                period: '1756-1791',
+                characteristic: '음악의 신동',
+                color: 'bg-purple-100',
+                icon: '🎼',
+                songs: [
+                    { title: '레퀴엠', time: '90분', special: '경외감', searchQuery: 'Mozart Requiem' },
+                    { title: '피아노 협주곡 21번', time: '8분', special: '우아함', searchQuery: 'Mozart Piano Concerto 21' },
+                    { title: '아이네 클라이네 나흐트무지크', time: '30분', special: '산책', searchQuery: 'Mozart Eine kleine Nachtmusik' },
+                    { title: '마술피리', time: '7분', special: '희망', searchQuery: 'Mozart Magic Flute' },
+                ]
+            },
+            {
+                name: '루트비히 베토벤',
+                englishName: 'Beethoven',
+                period: '1770-1827',
+                characteristic: '귀먹은 음악가',
+                color: 'bg-blue-100',
+                icon: '🎵',
+                songs: [
+                    { title: '교향곡 9번 합창', time: '14분', special: '찬가', searchQuery: 'Beethoven Symphony 9 Ode to Joy' },
+                    { title: '월광 소나타', time: '15분', special: '슬픔', searchQuery: 'Beethoven Moonlight Sonata' },
+                    { title: '영웅 교향곡 3번', time: '50분', special: '승리', searchQuery: 'Beethoven Heroic Symphony 3' },
+                    { title: '"운명" 교향곡 5번', time: '8분', special: '운명의 두드림', searchQuery: 'Beethoven Symphony 5 Fate' },
+                ]
+            },
+            {
+                name: '프레데릭 쇼팽',
+                englishName: 'Chopin',
+                period: '1810-1849',
+                characteristic: '피아노의 시인',
+                color: 'bg-pink-100',
+                icon: '🎹',
+                songs: [
+                    { title: '야상곡 Op.9-2', time: '6분', special: '밤의 명상', searchQuery: 'Chopin Nocturne Op 9 No 2' },
+                    { title: '혁명 에튀드', time: '5분', special: '분노', searchQuery: 'Chopin Revolutionary Etude' },
+                    { title: '발라드 1번', time: '9분', special: '드라마', searchQuery: 'Chopin Ballade No 1' },
+                    { title: '웅장한 폴로네이즈', time: '6분', special: '민족의식', searchQuery: 'Chopin Grand Polonaise' },
+                ]
+            },
+            {
+                name: '안토닌 드보르작',
+                englishName: 'Dvořák',
+                period: '1841-1904',
+                characteristic: '신세계 교향곡',
+                color: 'bg-green-100',
+                icon: '🎻',
+                songs: [
+                    { title: '교향곡 9번 신세계', time: '10분', special: '향수', searchQuery: 'Dvorak Symphony 9 New World' },
+                    { title: '슬라브 춤곡', time: '4분', special: '민족무용', searchQuery: 'Dvorak Slavonic Dance' },
+                    { title: '첼로 협주곡', time: '20분', special: '낭만주의', searchQuery: 'Dvorak Cello Concerto' },
+                    { title: '유모레스크', time: '3분', special: '소품', searchQuery: 'Dvorak Humoresque' },
+                ]
+            },
+            {
+                name: '표트르 차이콥스키',
+                englishName: 'Tchaikovsky',
+                period: '1840-1893',
+                characteristic: '발레의 거장',
+                color: 'bg-indigo-100',
+                icon: '🎼',
+                songs: [
+                    { title: '백조의 호수', time: '5분', special: '발레', searchQuery: 'Tchaikovsky Swan Lake' },
+                    { title: '호두까기 인형', time: '7분', special: '크리스마스', searchQuery: 'Tchaikovsky Nutcracker' },
+                    { title: '비창 교향곡 6번', time: '18분', special: '슬픔', searchQuery: 'Tchaikovsky Pathetique Symphony 6' },
+                    { title: '바이올린 협주곡', time: '35분', special: '협주곡', searchQuery: 'Tchaikovsky Violin Concerto' },
+                ]
+            },
+            {
+                name: '클로드 드뷔시',
+                englishName: 'Debussy',
+                period: '1862-1918',
+                characteristic: '음악의 화가',
+                color: 'bg-cyan-100',
+                icon: '🎹',
+                songs: [
+                    { title: '달빛', time: '5분', special: '우아함', searchQuery: 'Debussy Clair de Lune' },
+                    { title: '바다', time: '30분', special: '파도', searchQuery: 'Debussy La Mer' },
+                    { title: '아라베스크 1번', time: '3분', special: '걸작', searchQuery: 'Debussy Arabesque No 1' },
+                    { title: '목신의 오후의 전주곡', time: '8분', special: '몽환미', searchQuery: 'Debussy Prelude Afternoon Faun' },
+                ]
+            },
+            {
+                name: '모리스 라벨',
+                englishName: 'Ravel',
+                period: '1875-1937',
+                characteristic: '시계장인',
+                color: 'bg-orange-100',
+                icon: '🎼',
+                songs: [
+                    { title: '볼레로', time: '17분', special: '광고음악', searchQuery: 'Ravel Bolero' },
+                    { title: '어린이 모음곡', time: '40분', special: '상상력', searchQuery: 'Ravel Mother Goose Suite' },
+                    { title: '밤의 가스팔', time: '30분', special: '이야기', searchQuery: 'Ravel Gaspard Night' },
+                    { title: '스카르보', time: '5분', special: '흑마술', searchQuery: 'Ravel Scarbo' },
+                ]
+            },
+            {
+                name: '세르게이 라흐마니노프',
+                englishName: 'Rachmaninoff',
+                period: '1873-1943',
+                characteristic: '피아노 협주곡의 왕',
+                color: 'bg-rose-100',
+                icon: '🎹',
+                songs: [
+                    { title: '피아노 협주곡 2번', time: '11분', special: '러시아 감성', searchQuery: 'Rachmaninoff Piano Concerto 2' },
+                    { title: '파가니니 광주곡', time: '20분', special: '격정적', searchQuery: 'Rachmaninoff Rhapsody Paganini' },
+                    { title: '보칼리즈', time: '4분', special: '신비로움', searchQuery: 'Rachmaninoff Vocalise' },
+                    { title: '교향곡 2번', time: '16분', special: '웅장함', searchQuery: 'Rachmaninoff Symphony 2' },
+                ]
+            },
+            {
+                name: '니콜로 파가니니',
+                englishName: 'Paganini',
+                period: '1782-1840',
+                characteristic: '바이올린의 악마',
+                color: 'bg-red-200',
+                icon: '🎻',
+                songs: [
+                    { title: '바이올린 협주곡 1번 D장조', time: '35분', special: '바이올린의 최고 난곡', searchQuery: 'Paganini Violin Concerto 1' },
+                    { title: '24개 카프리스 - 24번', time: '8분', special: '악마의 카프리스, 불가능한 기술', searchQuery: 'Paganini Caprice 24' },
+                    { title: '종의 울림 (벨 론도)', time: '6분', special: '신비로운 종 소리', searchQuery: 'Paganini Bell Rondo Moto Perpetuo' },
+                    { title: '악마의 트릴', time: '5분', special: '악의 기운, 극도로 어려움', searchQuery: 'Paganini Witches Dance' },
+                ]
+            },
+        ];
+
+        const recommendations = [
+            { time: '아침', song: '비발디 - 사계절 봄', searchQuery: 'Vivaldi Spring' },
+            { time: '업무', song: '바흐 - 프렐류드', searchQuery: 'Bach Prelude' },
+            { time: '휴식', song: '모차르트 - 협주곡', searchQuery: 'Mozart Piano Concerto' },
+            { time: '숙면', song: '쇼팽 - 야상곡', searchQuery: 'Chopin Nocturne' },
+            { time: '명상', song: '드뷔시 - 달빛', searchQuery: 'Debussy Clair de Lune' },
+            { time: '활동', song: '베토벤 - 운명', searchQuery: 'Beethoven Symphony 5' },
+            { time: '감정', song: '베토벤 - 월광', searchQuery: 'Beethoven Moonlight' },
+            { time: '전환', song: '드보르작 - 유모레스크', searchQuery: 'Dvorak Humoresque' },
+        ];
+
+        // State
+        let favorites = [];
+        let learnedSongs = [];
+        let expandedComposer = null;
+
+        // Initialize
+        function init() {
+            loadFromStorage();
+            renderComposers();
+            renderRecommendations();
+            renderFavorites();
+            updateProgress();
+            document.getElementById('totalCount').textContent = composers.reduce((sum, c) => sum + c.songs.length, 0);
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem('classicalMusicApp');
+            if (saved) {
+                const data = JSON.parse(saved);
+                favorites = data.favorites || [];
+                learnedSongs = data.learnedSongs || [];
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('classicalMusicApp', JSON.stringify({ favorites, learnedSongs }));
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const total = composers.reduce((sum, c) => sum + c.songs.length, 0);
+            const percentage = total > 0 ? (learnedSongs.length / total) * 100 : 0;
+            document.getElementById('progressBar').style.width = percentage + '%';
+            document.getElementById('learnedCount').textContent = learnedSongs.length;
+        }
+
+        function playSong(searchQuery) {
+            const youtubeUrl = `https://music.youtube.com/search?q=${encodeURIComponent(searchQuery)}`;
+            window.open(youtubeUrl, '_blank');
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('border-purple-600', 'text-purple-600');
+                el.classList.add('border-transparent', 'text-gray-600');
+            });
+
+            const tabEl = document.getElementById(tab + '-tab');
+            if (tabEl) {
+                tabEl.classList.remove('hidden');
+            }
+
+            event.target.classList.add('border-purple-600', 'text-purple-600');
+            event.target.classList.remove('border-transparent', 'text-gray-600');
+        }
+
+        function renderComposers() {
+            const container = document.getElementById('composers-tab');
+            container.innerHTML = composers.map((composer, idx) => `
+                <div class="${composer.color} rounded-xl border-2 border-opacity-50 overflow-hidden shadow-md composer-card">
+                    <button onclick="toggleComposer(${idx})" class="w-full p-4 flex items-center justify-between text-left">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <span class="text-3xl flex-shrink-0">${composer.icon}</span>
+                            <div class="min-w-0">
+                                <h3 class="text-lg font-bold text-gray-800 truncate">${composer.name}</h3>
+                                <p class="text-xs text-gray-600 truncate">${composer.period}</p>
+                                <p class="text-xs font-semibold text-gray-700 mt-1">💡 ${composer.characteristic}</p>
+                            </div>
+                        </div>
+                        <span class="text-xl flex-shrink-0" style="transform: rotate(${expandedComposer === idx ? 180 : 0}deg);">▼</span>
+                    </button>
+
+                    ${expandedComposer === idx ? `
+                        <div class="border-t-2 border-opacity-30 p-4 bg-white/30 music-player">
+                            <div class="space-y-3">
+                                ${composer.songs.map((song, sIdx) => `
+                                    <div class="p-3 rounded-lg ${isLearned(composer.name, song.title) ? 'bg-green-100 border-2 border-green-400' : 'bg-white border-2 border-gray-200'} flex items-center justify-between gap-2 song-item">
+                                        <div class="flex-1 min-w-0">
+                                            <p class="font-bold text-gray-800 text-sm truncate">${song.title}</p>
+                                            <p class="text-xs text-gray-600 mt-0.5">⏱️ ${song.time} • ${song.special}</p>
+                                        </div>
+                                        <div class="flex gap-1 flex-shrink-0">
+                                            <button onclick="playSong('${song.searchQuery}')" class="p-2 rounded bg-purple-600 hover:bg-purple-700 text-white text-sm">▶</button>
+                                            <button onclick="toggleFavorite('${composer.name}', '${song.title}')" class="p-2 rounded ${isFavorite(composer.name, song.title) ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-600'} text-sm">❤</button>
+                                            <button onclick="toggleLearned('${composer.name}', '${song.title}')" class="p-2 rounded ${isLearned(composer.name, song.title) ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-600'} text-sm">✓</button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function renderRecommendations() {
+            const container = document.getElementById('recommendations-tab');
+            container.innerHTML = `
+                <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-1">⏰ 상황별 추천</h2>
+                    <p class="text-sm text-purple-100">당신의 하루에 맞는 음악</p>
+                </div>
+
+                <div class="space-y-3">
+                    ${recommendations.map(rec => `
+                        <div class="bg-white p-4 rounded-lg border-2 border-purple-200">
+                            <h3 class="font-bold text-gray-800 text-sm mb-2">${rec.time}</h3>
+                            <p class="text-xs text-gray-600 mb-3 truncate">${rec.song}</p>
+                            <button onclick="playSong('${rec.searchQuery}')" class="w-full py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded font-semibold text-sm hover:shadow-lg transition-all">YouTube 뮤직에서 재생 ▶</button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderFavorites() {
+            const container = document.getElementById('favorites-tab');
+            const favoritesList = composers.flatMap(c => 
+                c.songs.filter(s => isFavorite(c.name, s.title)).map(s => ({ composer: c, song: s }))
+            );
+
+            if (favoritesList.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-gradient-to-r from-pink-600 to-red-600 text-white p-6 rounded-xl shadow-lg mb-6">
+                        <h2 class="text-xl font-bold mb-1">❤️ 내 플레이리스트</h2>
+                        <p class="text-sm text-pink-100">곡을 추가하려면 ❤️를 누르세요</p>
+                    </div>
+
+                    <div class="bg-white p-8 rounded-lg border-2 border-dashed border-gray-300 text-center">
+                        <p class="text-gray-500 font-semibold text-sm">아직 플레이리스트가 없습니다</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="bg-gradient-to-r from-pink-600 to-red-600 text-white p-6 rounded-xl shadow-lg mb-6">
+                        <h2 class="text-xl font-bold mb-1">❤️ 내 플레이리스트</h2>
+                        <p class="text-sm text-pink-100">${favorites.length}곡 • 학습: ${learnedSongs.length}곡</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        ${favoritesList.map(item => `
+                            <div class="p-3 rounded-lg flex items-center justify-between gap-2 ${isLearned(item.composer.name, item.song.title) ? 'bg-green-100 border-2 border-green-400' : 'bg-white border-2 border-pink-200'}">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xl flex-shrink-0">${item.composer.icon}</span>
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-gray-800 text-sm truncate">${item.composer.name}</p>
+                                            <p class="text-xs text-gray-600 truncate">${item.song.title}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex gap-1 flex-shrink-0">
+                                    <button onclick="playSong('${item.song.searchQuery}')" class="p-2 rounded bg-pink-600 hover:bg-pink-700 text-white text-sm">▶</button>
+                                    <button onclick="toggleLearned('${item.composer.name}', '${item.song.title}')" class="p-2 rounded ${isLearned(item.composer.name, item.song.title) ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-600'} text-sm">✓</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+        }
+
+        function toggleComposer(idx) {
+            expandedComposer = expandedComposer === idx ? null : idx;
+            renderComposers();
+        }
+
+        function toggleFavorite(composer, song) {
+            const key = `${composer}|${song}`;
+            const idx = favorites.indexOf(key);
+            if (idx > -1) {
+                favorites.splice(idx, 1);
+            } else {
+                favorites.push(key);
+            }
+            saveToStorage();
+            renderComposers();
+            renderFavorites();
+        }
+
+        function toggleLearned(composer, song) {
+            const key = `${composer}|${song}`;
+            const idx = learnedSongs.indexOf(key);
+            if (idx > -1) {
+                learnedSongs.splice(idx, 1);
+            } else {
+                learnedSongs.push(key);
+            }
+            saveToStorage();
+            renderComposers();
+            renderFavorites();
+        }
+
+        function isFavorite(composer, song) {
+            return favorites.includes(`${composer}|${song}`);
+        }
+
+        function isLearned(composer, song) {
+            return learnedSongs.includes(`${composer}|${song}`);
+        }
+
+        window.addEventListener('load', () => {
+            init();
+        });
+    </script>
+</body>
+</html>
